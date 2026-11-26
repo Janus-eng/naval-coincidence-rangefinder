@@ -25,6 +25,10 @@ file. No build step, no libraries, no network access: double-click and it runs.
   each with its own armour and hit points; AP penetration falls off with range.
 - **Battle log / 战斗日志** — every shot, hit, penetration and module kill.
 
+## Play online / 在线玩
+
+<https://janus-eng.github.io/naval-coincidence-rangefinder/>
+
 ## Files / 文件
 
 | File | Language | Units |

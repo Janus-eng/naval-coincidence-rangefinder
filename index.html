@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Naval Coincidence Rangefinder</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px; padding: 28px 20px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(22,62,102,.45) 0%, transparent 60%),
+      linear-gradient(180deg, #0a1826 0%, #061019 45%, #02050a 100%);
+    color: #c8d6e5;
+    font-family: "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    text-align: center;
+  }
+  h1 {
+    margin: 0; font-size: clamp(22px, 5vw, 34px);
+    letter-spacing: 3px; font-weight: 600; color: #e4edf6;
+  }
+  p.sub {
+    margin: 0 0 22px; font-size: 12px; letter-spacing: 2px;
+    color: #6b8299; text-transform: uppercase;
+  }
+  .links { display: flex; flex-direction: column; gap: 14px; width: min(100%, 380px); }
+  a.card {
+    display: block; padding: 18px 20px; text-decoration: none;
+    background: linear-gradient(180deg, #0d1c2b, #08131d);
+    border: 1px solid #26384a; border-radius: 10px;
+    transition: border-color .15s, box-shadow .15s, transform .1s;
+  }
+  a.card:hover {
+    border-color: #35d97a;
+    box-shadow: 0 0 16px rgba(53,217,122,.18);
+  }
+  a.card:active { transform: translateY(1px); }
+  a.card b {
+    display: block; font-size: 16px; letter-spacing: 2px; color: #6dff9e;
+    font-family: "SFMono-Regular", Consolas, monospace;
+  }
+  a.card span {
+    display: block; margin-top: 5px; font-size: 12px; color: #7b93a8;
+  }
+  footer {
+    margin-top: 26px; font-size: 11px; color: #4e6376; letter-spacing: 1px;
+  }
+  footer a { color: #5f7d97; }
+</style>
+</head>
+<body>
+  <h1>NAVAL COINCIDENCE RANGEFINDER</h1>
+  <p class="sub">WWII rangefinder · fire control · tactical plot</p>
+
+  <div class="links">
+    <a class="card" href="naval-coincidence-rangefinder-en.html">
+      <b>ENGLISH</b>
+      <span>Imperial units — yards / feet / knots</span>
+    </a>
+    <a class="card" href="naval-coincidence-rangefinder.html">
+      <b>中文</b>
+      <span>公制单位 — 米 / 节</span>
+    </a>
+  </div>
+
+  <footer>
+    Single-file build · no dependencies · <a href="https://github.com/Janus-eng/naval-coincidence-rangefinder">source on GitHub</a>
+  </footer>
+</body>
+</html>
