@@ -754,12 +754,12 @@
   <div class="left-col">
 
   <!-- 顶部操作提示 -->
-  <div class="hint">滚轮或拖动滑块，使左右桅杆在中线处拼合</div>
+  <div class="hint">滚轮或拖动滑块：裂像模式对齐分割线，重影模式让两个影像重合</div>
 
   <!-- 测距模式切换 -->
   <div class="mode-switch" id="modeSwitch">
-    <button class="mode-btn active" id="modeBtnH" type="button">左右合像（快速）</button>
-    <button class="mode-btn" id="modeBtnV" type="button">上下合像（高精）</button>
+    <button class="mode-btn active" id="modeBtnH" type="button">重影合像</button>
+    <button class="mode-btn" id="modeBtnV" type="button">上下裂像</button>
   </div>
 
   <!-- 圆形取景框：内部用 Canvas 绘制左右两个半圆图像 -->
@@ -771,11 +771,6 @@
   <div class="panel">
     <div class="dist-line" id="distVal">约 600 米</div>
     <div class="offset-line">偏移量 <b id="offsetVal">+50</b> px</div>
-    <div class="height-row" id="heightRow" hidden>
-      <label for="mastHeight">目标桅杆高度（米）</label>
-      <input id="mastHeight" type="number" inputmode="decimal"
-             min="5" max="200" step="1" value="50" aria-label="目标桅杆高度">
-    </div>
     <input class="range" id="offsetSlider" type="range"
            min="-100" max="100" step="0.5" value="50" aria-label="偏移量">
     <button class="btn confirm" id="confirmBtn" type="button">确认测距</button>
@@ -910,8 +905,8 @@ class CoincidenceRangefinder {
     this.lockEl     = document.getElementById("lockText");
     this.modeBtnH   = document.getElementById("modeBtnH");
     this.modeBtnV   = document.getElementById("modeBtnV");
-    this.heightRow  = document.getElementById("heightRow");
-    this.heightInput = document.getElementById("mastHeight");
+    this.heightRow  = null;
+    this.heightInput = null;
     this.hintEl     = document.querySelector(".hint");
 
     /* ---------- 火控台引用与目标舰型 ---------- */
@@ -991,7 +986,6 @@ class CoincidenceRangefinder {
     this.modeBtnV.addEventListener("click", () => this.setMode("vertical"));
 
     // 桅杆高度变化时刷新读数
-    this.heightInput.addEventListener("input", () => { this.dirty = true; });
 
     // 敌舰航向改变时，测距仪里的剪影左右朝向也要跟着变
     if (this.fireControl && this.fireControl.courseEl) {
@@ -1063,20 +1057,19 @@ class CoincidenceRangefinder {
     this.dirty = true;
   }
 
-  /** 切换测距模式：水平（左右合像）或垂直（上下合像） */
+  /** 切换测距模式：重影合像 或 上下裂像 */
   setMode(mode) {
     if (this.mode === mode) return;
     this.mode = mode;
     const isVertical = mode === "vertical";
     this.modeBtnH.classList.toggle("active", !isVertical);
     this.modeBtnV.classList.toggle("active", isVertical);
-    this.heightRow.hidden = !isVertical;
     this._followAligned = false;            // 换模式重新开始对
     if (this.lockEl) this.lockEl.textContent = "";
     if (this.hintEl) {
       this.hintEl.textContent = isVertical
-        ? "上下合像：拖动滑块，使上下画面在水平线处拼接"
-        : "左右合像：拖动滑块，使左右桅杆在中线处拼合";
+        ? "上下裂像：拖动滑块，让上半画面左右平移到与下半对齐"
+        : "重影合像：拖动滑块，让两个影像重合";
     }
     this.dirty = true;
   }
@@ -1090,7 +1083,7 @@ class CoincidenceRangefinder {
   handleConfirm() {
     const isVertical = this.mode === "vertical";
 
-    const realOffset = isVertical ? this.realOffsetV : this.realOffset;
+    const realOffset = this.realOffset;
     const alignedNow =
       Math.abs(this.playerOffset - realOffset) < this.ALIGN_TOLERANCE;
 
@@ -1100,15 +1093,9 @@ class CoincidenceRangefinder {
       return;
     }
 
-    // 当前读数：水平用基线，垂直用输入高度；高度填错时距离会错
+    // 当前读数：两种模式都按水平基线换算
     const angle = Math.abs(this.playerOffset) * this.RAD_PER_PX;
-    let base;
-    if (isVertical) {
-      const h = parseFloat(this.heightInput.value);
-      base = (Number.isFinite(h) && h > 0) ? h : 50;
-    } else {
-      base = this.BASELINE;
-    }
+    const base = this.BASELINE;
     const displayed = angle < 1e-9
       ? this.realDistance
       : base / Math.tan(angle);
@@ -1172,19 +1159,21 @@ class CoincidenceRangefinder {
     /* 垂直合像：让整艘船跨过上下分界线，就把海平线（也就是船的水线）
        整体下移半个桅高。这样上半视场是天空和桅杆，下半视场是海面和船体，
        分界线正好切在船身上。水平合像不用移。 */
+    /* 裂像时把海平线下移半个目标高度，让船跨在上下分界线上：
+       上半是桅杆与上层建筑，下半是船体与水线。 */
     this.horizonShift = isVertical ? this.realOffsetV / 2 : 0;
 
     /* 刚切到上下合像时，把滑块放在「只差一点点」的位置：垂直模式的真实
        偏移只有十几个像素，沿用水平模式那种 50px 初始错位的话，
        错开量会比整艘船还大，看着就像两艘船。 */
     if (isVertical && this._lastMode !== "vertical") {
-      this.playerOffset = Math.round((this.realOffsetV + 6) * 2) / 2;
+      this.playerOffset = Math.round((this.realOffset + 6) * 2) / 2;
       if (this.sliderEl) this.sliderEl.value = String(this.playerOffset);
       this.dirty = true;
     }
     this._lastMode = this.mode;
 
-    const realOffset = isVertical ? this.realOffsetV : this.realOffset;
+    const realOffset = this.realOffset;
 
     /* 一旦对齐，就跟着目标走：敌舰移动时自动微调偏移量，
        读数会实时变化，不用每帧追着滑块调。玩家一动滑块就退出跟随。 */
@@ -1215,38 +1204,31 @@ class CoincidenceRangefinder {
     ctx.clip();
 
     if (isVertical) {
-      /* ---------- 上下合像：上半圆不动 ---------- */
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, this.W, this.CY);
-      ctx.clip();
-      this.drawScene(ctx, 0, 0);
-      ctx.restore();
+      /* ---------- 上下裂像：下半圆不动，上半圆整体左右平移 ---------- */
+      const topShift = this.playerOffset - realOffset;
 
-      /* ---------- 下半圆：整幅画面上下平移 ---------- */
-      const bottomShift = this.playerOffset - realOffset;
+      // 下半：保持不动
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, this.CY, this.W, this.H - this.CY);
       ctx.clip();
-      this.drawScene(ctx, 0, bottomShift);
-      ctx.restore();
-    } else {
-      /* ---------- 左右合像：左半圆不动 ---------- */
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, this.CX, this.H);
-      ctx.clip();
       this.drawScene(ctx, 0, 0);
       ctx.restore();
 
-      /* ---------- 右半圆：整幅画面水平平移 ---------- */
-      const rightShift = this.playerOffset - realOffset;
+      // 上半：整幅画面水平平移
       ctx.save();
       ctx.beginPath();
-      ctx.rect(this.CX, 0, this.W - this.CX, this.H);
+      ctx.rect(0, 0, this.W, this.CY);
       ctx.clip();
-      this.drawScene(ctx, rightShift, 0);
+      this.drawScene(ctx, topShift, 0);
+      ctx.restore();
+    } else {
+      /* ---------- 重影合像：整幅画一次，再把目标以半透明错位叠一次 ---------- */
+      this.drawScene(ctx, 0, 0);
+      const ghostShift = this.playerOffset - realOffset;
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      this.drawTargetLayer(ctx, ghostShift, 0);
       ctx.restore();
     }
 
@@ -1283,7 +1265,7 @@ class CoincidenceRangefinder {
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} shift 整幅画面的水平平移像素
    */
-  drawScene(ctx, shiftX, shiftY) {
+  drawScene(ctx, shiftX, shiftY, withTarget = true) {
     const W = this.W;
     const H = this.H;
     const horizon = this.CY + (this.horizonShift || 0);
@@ -1335,7 +1317,7 @@ class CoincidenceRangefinder {
     }
 
     /* ---------- 目标船（按距离缩放） ---------- */
-    this.drawShip(ctx, this.shipScale);
+    if (withTarget) this.drawShip(ctx, this.shipScale);
 
     ctx.restore();
   }
@@ -1353,6 +1335,14 @@ class CoincidenceRangefinder {
    * 垂直合像的视高 = 桅高 ÷ 距离 × 2000，
    * 两张量共用同一个比例尺，近大远小天然成立。
    */
+  /** 只画目标层（重影模式用）：背景不重画，避免把上一次覆盖掉 */
+  drawTargetLayer(ctx, sx, sy) {
+    ctx.save();
+    ctx.translate(sx, sy || 0);
+    this.drawShip(ctx, this.shipScale);
+    ctx.restore();
+  }
+
   drawShip(ctx, scale) {
     /* 画面尺寸只由「真实舰长 / 真实桅高 ÷ 真实距离」决定。
        旧的 shipScale 是按距离再缩一次的，叠进来会让近大远小
@@ -1453,17 +1443,6 @@ class CoincidenceRangefinder {
       ctx.fillText(profile.code, 0, 0);
       ctx.restore();
       ctx.restore();
-    }
-
-    /* 垂直模式：从桅顶向上补一条极细参考线（线宽不随缩放变细）。
-       远距离目标只有几个像素高，靠这条线判断上下是否合像。 */
-    if (isV) {
-      ctx.strokeStyle = "rgba(110, 255, 170, 0.45)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, -h);
-      ctx.lineTo(0, -h - 70);
-      ctx.stroke();
     }
 
     ctx.restore();
@@ -1934,6 +1913,8 @@ class CoincidenceRangefinder {
   }
 
   drawCenterLine(ctx) {
+    // 只在上下裂像模式画一条水平分割线；重影模式不画
+    if (this.mode !== "vertical") return;
     ctx.save();
     if (this.aligned) {
       ctx.strokeStyle = "rgba(70, 255, 150, 0.95)";
@@ -1945,13 +1926,8 @@ class CoincidenceRangefinder {
       ctx.lineWidth = 1;
     }
     ctx.beginPath();
-    if (this.mode === "vertical") {
-      ctx.moveTo(0, this.CY);
-      ctx.lineTo(this.W, this.CY);
-    } else {
-      ctx.moveTo(this.CX, 0);
-      ctx.lineTo(this.CX, this.H);
-    }
+    ctx.moveTo(0, this.CY);
+    ctx.lineTo(this.W, this.CY);
     ctx.stroke();
     ctx.restore();
   }
@@ -1971,15 +1947,9 @@ class CoincidenceRangefinder {
       this.offsetEl.textContent = offsetText;
     }
 
-    /* ---------- 距离读数：水平用基线，垂直用输入的目标高度 ---------- */
+    /* ---------- 距离读数：两种模式都按水平基线换算 ---------- */
     const angle = Math.abs(this.playerOffset) * this.RAD_PER_PX;
-    let base;
-    if (this.mode === "vertical") {
-      const h = parseFloat(this.heightInput.value);
-      base = (Number.isFinite(h) && h > 0) ? h : 50;
-    } else {
-      base = this.BASELINE;
-    }
+    const base = this.BASELINE;
 
     let distanceText;
     const targetSunk = !!(this.fireControl && this.fireControl.ship &&
